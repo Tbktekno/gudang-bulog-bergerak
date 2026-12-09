@@ -1,0 +1,143 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isKagud() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'kagud@bulog.co.id'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.matches('^[a-zA-Z0-9_-]{3,80}$');
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() <= 1200 && url.matches('^https://.*');
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['low', 'medium', 'high', 'emergency'];
+    }
+
+    function isValidReportStatus(status) {
+      return status in ['pending', 'approved', 'rejected', 'in_progress', 'completed'];
+    }
+
+    function isValidImpact(impact) {
+      return impact in ['small', 'medium', 'large'];
+    }
+
+    function isValidFollowUp(action) {
+      return action in ['none', 'action_required', 'briefing_needed'];
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidReportCreate(reportId) {
+      let data = request.resource.data;
+      return isValidId(reportId)
+        && data.keys().hasAll([
+          'id',
+          'title',
+          'category',
+          'description',
+          'reporterName',
+          'warehouse',
+          'location',
+          'createdAt',
+          'submittedPriority',
+          'status'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ticketCode',
+          'title',
+          'category',
+          'description',
+          'reporterName',
+          'warehouse',
+          'location',
+          'createdAt',
+          'photoUrl',
+          'evidenceUrls',
+          'submittedPriority',
+          'status'
+        ])
+        && data.id == reportId
+        && (!('ticketCode' in data) || (data.ticketCode is string && data.ticketCode.size() >= 3 && data.ticketCode.size() <= 40))
+        && data.title is string && data.title.size() >= 5 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1500
+        && data.reporterName is string && data.reporterName.size() >= 2 && data.reporterName.size() <= 100
+        && data.warehouse is string && data.warehouse.size() >= 2 && data.warehouse.size() <= 120
+        && data.location is string && data.location.size() >= 2 && data.location.size() <= 160
+        && data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 40
+        && isValidPriority(data.submittedPriority)
+        && data.status == 'pending'
+        && (!('photoUrl' in data) || isValidHttpsUrl(data.photoUrl))
+        && (!('evidenceUrls' in data) || (data.evidenceUrls is list && data.evidenceUrls.size() <= 4));
+    }
+
+    function isValidReportVerificationUpdate() {
+      let data = request.resource.data;
+      let changed = data.diff(resource.data).affectedKeys();
+      return changed.hasOnly([
+          'status',
+          'verifiedPriority',
+          'impact',
+          'points',
+          'verificationNote',
+          'followUpAction',
+          'verifiedAt',
+          'verifiedBy'
+        ])
+        && isValidReportStatus(data.status)
+        && (!('verifiedPriority' in data) || isValidPriority(data.verifiedPriority))
+        && (!('impact' in data) || isValidImpact(data.impact))
+        && (!('followUpAction' in data) || isValidFollowUp(data.followUpAction))
+        && (!('verificationNote' in data) || (data.verificationNote is string && data.verificationNote.size() <= 1000))
+        && (!('verifiedAt' in data) || (data.verifiedAt is string && data.verifiedAt.size() <= 40))
+        && (!('verifiedBy' in data) || (data.verifiedBy is string && data.verifiedBy.size() <= 100))
+        && (!('points' in data) || (data.points is number && data.points >= 0 && data.points <= 100))
+        && (data.status != 'rejected' || !('points' in data) || data.points == 0);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /reports/{reportId} {
+      allow create: if isValidReportCreate(reportId);
+      allow read: if isKagud();
+      allow update: if isKagud() && isValidReportVerificationUpdate();
+      allow delete: if false;
+    }
+
+    match /admins/{userId} {
+      allow read: if isOwner(userId) || isKagud();
+      allow write: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

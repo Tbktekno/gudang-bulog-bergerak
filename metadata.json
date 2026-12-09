@@ -1,0 +1,6 @@
+{
+  "name": "GBB — Gudang Bulog Bergerak",
+  "description": "Aplikasi pelaporan kondisi gudang Bulog untuk fasilitas, kebersihan, keselamatan kerja, dan operasional.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

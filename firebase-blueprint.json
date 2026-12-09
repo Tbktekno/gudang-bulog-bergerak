@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "Report": {
+      "title": "Report",
+      "description": "Laporan kondisi gudang Bulog dari petugas lapangan beserta hasil verifikasi Kepala Gudang dan poin kontribusi.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID dokumen laporan (mis. LPR-20261209-1234 atau UUID)",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "ticketCode": {
+          "type": "string",
+          "description": "Kode tiket laporan (GBB-YYYYMMDD-XXXX)",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "description": "Judul ringkas temuan kondisi gudang",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori kondisi gudang",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "description": "Uraian detail kondisi lapangan",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "reporterName": {
+          "type": "string",
+          "description": "Nama pelapor lapangan",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "warehouse": {
+          "type": "string",
+          "description": "Nama unit gudang Bulog",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "description": "Area spesifik di dalam atau sekitar gudang",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan laporan dalam format ISO-8601",
+          "maxLength": 40
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "URL utama foto bukti di Cloudinary",
+          "maxLength": 1200
+        },
+        "evidenceUrls": {
+          "type": "array",
+          "description": "Daftar URL foto bukti di Cloudinary (maksimal 4 berkas)",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "maxLength": 1200
+          }
+        },
+        "submittedPriority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "emergency"],
+          "description": "Tingkat urgensi awal dari pelapor"
+        },
+        "verifiedPriority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "emergency"],
+          "description": "Prioritas terverifikasi oleh Kepala Gudang"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "in_progress",
+            "completed"
+          ],
+          "description": "Status alur verifikasi laporan"
+        },
+        "impact": {
+          "type": "string",
+          "enum": ["small", "medium", "large"],
+          "description": "Tingkat dampak operasional yang ditetapkan Kagud"
+        },
+        "points": {
+          "type": "number",
+          "description": "Poin kontribusi yang disetujui Kagud (0-100)",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "verificationNote": {
+          "type": "string",
+          "description": "Catatan arahan atau alasan penolakan dari Kagud",
+          "maxLength": 1000
+        },
+        "followUpAction": {
+          "type": "string",
+          "enum": ["none", "action_required", "briefing_needed"],
+          "description": "Jenis tindak lanjut operasional"
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu verifikasi Kagud dalam ISO-8601",
+          "maxLength": 40
+        },
+        "verifiedBy": {
+          "type": "string",
+          "description": "Nama Kepala Gudang yang memverifikasi",
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "description",
+        "reporterName",
+        "warehouse",
+        "location",
+        "createdAt",
+        "submittedPriority",
+        "status"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar akun Kepala Gudang (Kagud) yang memiliki hak akses baca dan verifikasi laporan.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["kagud", "admin"]
+        },
+        "warehouse": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": ["uid", "email", "name", "role", "warehouse"]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/Report"
+      },
+      "description": "Koleksi laporan kondisi gudang. Petugas dapat membuat laporan baru berstatus 'pending'; hanya Kagud terverifikasi yang dapat membaca dan memperbarui status/poin verifikasi."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Registri Kepala Gudang terotorisasi. Dikelola dari Firebase Console / Admin SDK."
+    }
+  }
+}
