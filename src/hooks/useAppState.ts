@@ -16,6 +16,8 @@ export interface AppStateContextValue {
   isAuthenticated: boolean;
   isBackendConnected: boolean;
   backendSyncError: string | null;
+  /** Pesan sistem saat sesi login berakhir otomatis (30 menit). */
+  sessionNotice: string | null;
   reports: Report[];
   notifications: SimulatedNotification[];
   unreadNotificationCount: number;

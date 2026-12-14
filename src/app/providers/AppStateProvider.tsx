@@ -40,15 +40,19 @@ import {
   type AppStateContextValue,
   type LoginResult,
 } from '@/hooks/useAppState';
+import {
+  AUTH_SESSION_TTL_MINUTES,
+  clearStoredAuthSession,
+  readStoredAuthSession,
+  writeStoredAuthSession,
+  type StoredAuthSession,
+} from '@/services/authSession';
 import type {
   AuthUser,
   Report,
   SimulatedNotification,
   VerificationPayload,
 } from '@/types/report';
-
-const SESSION_STORAGE_KEY = 'gbb_auth_session_v1';
-const LOCAL_STORAGE_KEY = 'gbb_auth_remember_v1';
 
 const DEMO_KAGUD_USER: AuthUser = {
   id: 'USR-KAGUD-01',
@@ -87,22 +91,6 @@ function mapFirebaseUser(fbUser: FirebaseUser): AuthUser {
   };
 }
 
-function readStoredUser(): AuthUser | null {
-  try {
-    const fromSession = sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (fromSession) {
-      return JSON.parse(fromSession) as AuthUser;
-    }
-    const fromLocal = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (fromLocal) {
-      return JSON.parse(fromLocal) as AuthUser;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 function buildNotificationsFromReports(
   reports: Report[],
 ): SimulatedNotification[] {
@@ -121,9 +109,16 @@ function buildNotificationsFromReports(
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(() =>
-    isFirebaseConfigured ? null : readStoredUser(),
+  const [initialSession] = useState<StoredAuthSession | null>(() =>
+    isFirebaseConfigured ? null : readStoredAuthSession(),
   );
+  const [user, setUser] = useState<AuthUser | null>(
+    initialSession?.user ?? null,
+  );
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number | null>(
+    initialSession?.expiresAt ?? null,
+  );
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [reports, setReports] = useState<Report[]>(() =>
     isFirebaseConfigured ? [] : MOCK_REPORTS,
@@ -132,7 +127,37 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     () => (isFirebaseConfigured ? [] : INITIAL_NOTIFICATIONS),
   );
   const notificationsBootstrappedRef = useRef(false);
+  const authActionInProgressRef = useRef(false);
   const [backendSyncError, setBackendSyncError] = useState<string | null>(null);
+
+  const resetLocalState = useCallback(() => {
+    setFirebaseUser(null);
+    setReports(isFirebaseConfigured ? [] : MOCK_REPORTS);
+    setNotifications(isFirebaseConfigured ? [] : INITIAL_NOTIFICATIONS);
+    notificationsBootstrappedRef.current = false;
+    setUser(null);
+    setSessionExpiresAt(null);
+  }, []);
+
+  const logout = useCallback(() => {
+    clearStoredAuthSession();
+    if (isFirebaseConfigured && auth) {
+      void signOut(auth);
+    }
+    setSessionNotice(null);
+    resetLocalState();
+  }, [resetLocalState]);
+
+  const expireSession = useCallback(() => {
+    clearStoredAuthSession();
+    if (isFirebaseConfigured && auth) {
+      void signOut(auth);
+    }
+    resetLocalState();
+    setSessionNotice(
+      `Sesi login Anda telah berakhir setelah ${AUTH_SESSION_TTL_MINUTES} menit. Silakan masuk kembali.`,
+    );
+  }, [resetLocalState]);
 
   useEffect(() => {
     if (!isFirebaseConfigured) {
@@ -148,20 +173,70 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       setFirebaseUser(fbUser);
-      if (fbUser) {
-        setUser(mapFirebaseUser(fbUser));
-      } else {
+
+      if (!fbUser) {
+        setSessionExpiresAt(null);
         setUser((current) =>
           current?.id === DEMO_KAGUD_USER.id ? current : null,
         );
         setReports(isFirebaseConfigured ? [] : MOCK_REPORTS);
         setNotifications(isFirebaseConfigured ? [] : INITIAL_NOTIFICATIONS);
         notificationsBootstrappedRef.current = false;
+        return;
       }
+
+      if (authActionInProgressRef.current) {
+        // Sesi baru sedang dibuat oleh login()/loginWithGoogle().
+        return;
+      }
+
+      const storedSession = readStoredAuthSession();
+      if (!storedSession || storedSession.user.id !== fbUser.uid) {
+        // Firebase memulihkan sesi, tetapi token 30 menit sudah tidak valid.
+        expireSession();
+        return;
+      }
+
+      setUser(mapFirebaseUser(fbUser));
+      setSessionExpiresAt(storedSession.expiresAt);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [expireSession]);
+
+  useEffect(() => {
+    if (!user || !sessionExpiresAt) {
+      return;
+    }
+
+    const checkExpiry = () => {
+      if (Date.now() >= sessionExpiresAt) {
+        expireSession();
+      }
+    };
+
+    checkExpiry();
+
+    const timeoutId = window.setTimeout(
+      checkExpiry,
+      Math.max(0, sessionExpiresAt - Date.now()),
+    );
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkExpiry();
+      }
+    };
+
+    window.addEventListener('focus', checkExpiry);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.removeEventListener('focus', checkExpiry);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [user, sessionExpiresAt, expireSession]);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !db || !firebaseUser) {
@@ -216,6 +291,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       password: string,
       rememberMe: boolean,
     ): Promise<LoginResult> => {
+      setSessionNotice(null);
       const normalizedIdentifier = identifier.trim().toLowerCase();
       const validIdentifiers = [
         DEMO_KAGUD_USER.email.toLowerCase(),
@@ -226,6 +302,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         password === 'gbb2026';
 
       if (isFirebaseConfigured && auth) {
+        authActionInProgressRef.current = true;
         try {
           const email = identifier.trim();
           const credential = await signInWithEmailAndPassword(
@@ -233,7 +310,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             email,
             password,
           );
-          setUser(mapFirebaseUser(credential.user));
+          const mappedUser = mapFirebaseUser(credential.user);
+          const session = writeStoredAuthSession(mappedUser, rememberMe);
+          setUser(mappedUser);
+          setSessionExpiresAt(session.expiresAt);
           return { success: true };
         } catch (error) {
           const message =
@@ -264,6 +344,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             error:
               'Gagal melakukan autentikasi Firebase. Periksa kredensial Anda.',
           };
+        } finally {
+          authActionInProgressRef.current = false;
         }
       }
 
@@ -277,24 +359,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      try {
-        sessionStorage.setItem(
-          SESSION_STORAGE_KEY,
-          JSON.stringify(DEMO_KAGUD_USER),
-        );
-        if (rememberMe) {
-          localStorage.setItem(
-            LOCAL_STORAGE_KEY,
-            JSON.stringify(DEMO_KAGUD_USER),
-          );
-        } else {
-          localStorage.removeItem(LOCAL_STORAGE_KEY);
-        }
-      } catch {
-        // Fallback ke state memori apabila storage dibatasi
-      }
-
+      const session = writeStoredAuthSession(DEMO_KAGUD_USER, rememberMe);
       setUser(DEMO_KAGUD_USER);
+      setSessionExpiresAt(session.expiresAt);
       return { success: true };
     },
     [],
@@ -309,9 +376,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       };
     }
 
+    setSessionNotice(null);
+    authActionInProgressRef.current = true;
     try {
       const credential = await signInWithPopup(auth, googleProvider);
-      setUser(mapFirebaseUser(credential.user));
+      const mappedUser = mapFirebaseUser(credential.user);
+      // Firebase mempertahankan sesi lintas tab, jadi penanda masa berlaku
+      // disimpan di localStorage agar konsisten di semua tab.
+      const session = writeStoredAuthSession(mappedUser, true);
+      setUser(mappedUser);
+      setSessionExpiresAt(session.expiresAt);
       return { success: true };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -325,24 +399,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         success: false,
         error: 'Gagal masuk dengan akun Google Firebase.',
       };
+    } finally {
+      authActionInProgressRef.current = false;
     }
-  }, []);
-
-  const logout = useCallback(() => {
-    try {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY);
-      localStorage.removeItem(LOCAL_STORAGE_KEY);
-    } catch {
-      // Abaikan error storage
-    }
-    if (isFirebaseConfigured && auth) {
-      void signOut(auth);
-    }
-    setFirebaseUser(null);
-    setReports(isFirebaseConfigured ? [] : MOCK_REPORTS);
-    setNotifications(isFirebaseConfigured ? [] : INITIAL_NOTIFICATIONS);
-    notificationsBootstrappedRef.current = false;
-    setUser(null);
   }, []);
 
   const getReportById = useCallback(
@@ -476,6 +535,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user),
       isBackendConnected: isFirebaseConfigured,
       backendSyncError,
+      sessionNotice,
       reports,
       notifications,
       unreadNotificationCount,
@@ -490,6 +550,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [
       user,
       backendSyncError,
+      sessionNotice,
       reports,
       notifications,
       unreadNotificationCount,

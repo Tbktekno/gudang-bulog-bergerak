@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Clock,
   Eye,
   EyeOff,
   HelpCircle,
@@ -14,12 +15,18 @@ import { Input } from '@/components/ui/Input';
 import { isFirebaseConfigured } from '@/config/firebase';
 import loginWarehouseVisual from '@/assets/images/login_warehouse_visual_1796825797809.jpg';
 import { useAppState } from '@/hooks/useAppState';
+import { AUTH_SESSION_TTL_MINUTES } from '@/services/authSession';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginPage() {
-  const { isAuthenticated, isBackendConnected, login, loginWithGoogle } =
-    useAppState();
+  const {
+    isAuthenticated,
+    isBackendConnected,
+    sessionNotice,
+    login,
+    loginWithGoogle,
+  } = useAppState();
   const navigate = useNavigate();
 
   const [identifier, setIdentifier] = useState('');
@@ -201,6 +208,19 @@ export function LoginPage() {
               </p>
             </div>
 
+            {sessionNotice ? (
+              <div
+                role="status"
+                className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-800"
+              >
+                <Clock
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+                  aria-hidden="true"
+                />
+                <span>{sessionNotice}</span>
+              </div>
+            ) : null}
+
             {authError ? (
               <div
                 role="alert"
@@ -304,6 +324,14 @@ export function LoginPage() {
                   Masuk dengan Google (Firebase)
                 </Button>
               ) : null}
+
+              <p className="flex items-center justify-center gap-1.5 pt-1 text-center text-[11px] text-neutral-dark/55">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                Sesi login otomatis berakhir setelah {
+                  AUTH_SESSION_TTL_MINUTES
+                }{' '}
+                menit.
+              </p>
             </form>
 
             {/* Informasi Bantuan Login */}
