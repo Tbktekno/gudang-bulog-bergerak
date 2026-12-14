@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { RotateCcw, Send } from 'lucide-react';
+import { ChevronDown, RotateCcw, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
+import { FieldActionSelector } from '@/components/report/FieldActionSelector';
 import { PhotoEvidenceUpload } from '@/components/report/PhotoEvidenceUpload';
 import { UrgencySelector } from '@/components/report/UrgencySelector';
+import { WAREHOUSE_LOCATIONS } from '@/constants/report';
 import { submitReportToBackend } from '@/services/reportService';
 import type {
   SubmittedWarehouseReport,
@@ -23,6 +25,7 @@ const DEFAULT_VALUES: WarehouseReportFormValues = {
   urgency: 'Sedang',
   title: '',
   description: '',
+  fieldAction: 'unresolved',
   evidencePhotos: [],
 };
 
@@ -39,10 +42,18 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
     mode: 'onTouched',
   });
 
-  const [reporterName, unitLocation, urgency, title, description] = useWatch({
-    control,
-    name: ['reporterName', 'unitLocation', 'urgency', 'title', 'description'],
-  });
+  const [reporterName, unitLocation, urgency, title, description, fieldAction] =
+    useWatch({
+      control,
+      name: [
+        'reporterName',
+        'unitLocation',
+        'urgency',
+        'title',
+        'description',
+        'fieldAction',
+      ],
+    });
 
   useEffect(() => {
     const completed = [
@@ -51,6 +62,7 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
       Boolean(urgency),
       (title ?? '').trim().length >= 5,
       (description ?? '').trim().length >= 10,
+      Boolean(fieldAction),
     ].filter(Boolean).length;
 
     onProgressChange(completed);
@@ -60,6 +72,7 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
     urgency,
     title,
     description,
+    fieldAction,
     onProgressChange,
   ]);
 
@@ -102,7 +115,8 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
               01. Identitas &amp; Lokasi Pelapor
             </h2>
             <p className="mt-0.5 text-xs text-neutral-dark/65">
-              Isi nama petugas dan area gudang tempat kondisi ditemukan.
+              Isi nama petugas dan pilih unit/lokasi gudang tempat kondisi
+              ditemukan.
             </p>
           </div>
 
@@ -149,22 +163,33 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
               >
                 2. Unit / Lokasi <span className="text-red-600">*</span>
               </label>
-              <input
-                id="unitLocation"
-                type="text"
-                placeholder="Contoh: Gudang Blok B / Subdivre Timur"
-                aria-invalid={Boolean(errors.unitLocation)}
-                aria-describedby={
-                  errors.unitLocation ? 'unitLocation-error' : undefined
-                }
-                {...register('unitLocation')}
-                className={cn(
-                  'min-h-[48px] w-full rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-neutral-dark placeholder:text-neutral-dark/40 focus:outline-none focus:ring-2',
-                  errors.unitLocation
-                    ? 'border-red-500 focus:border-red-600 focus:ring-red-500/20'
-                    : 'border-border focus:border-primary-dark focus:ring-primary/30',
-                )}
-              />
+              <div className="relative">
+                <select
+                  id="unitLocation"
+                  aria-invalid={Boolean(errors.unitLocation)}
+                  aria-describedby={
+                    errors.unitLocation ? 'unitLocation-error' : undefined
+                  }
+                  {...register('unitLocation')}
+                  className={cn(
+                    'min-h-[48px] w-full appearance-none rounded-xl border bg-surface py-2.5 pl-3.5 pr-10 text-sm text-neutral-dark focus:outline-none focus:ring-2',
+                    errors.unitLocation
+                      ? 'border-red-500 focus:border-red-600 focus:ring-red-500/20'
+                      : 'border-border focus:border-primary-dark focus:ring-primary/30',
+                  )}
+                >
+                  <option value="">Pilih unit / lokasi gudang</option>
+                  {WAREHOUSE_LOCATIONS.map((location) => (
+                    <option key={location} value={location}>
+                      {location}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-dark/50"
+                  aria-hidden="true"
+                />
+              </div>
               {errors.unitLocation ? (
                 <p
                   id="unitLocation-error"
@@ -292,7 +317,54 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
           </div>
         </section>
 
-        {/* Bagian 03: Foto / Bukti */}
+        {/* Bagian 03: Aksi Penanganan */}
+        <section
+          aria-labelledby="section-aksi"
+          className="border-t border-border pt-6"
+        >
+          <div className="mb-4">
+            <h2
+              id="section-aksi"
+              className="font-display text-base font-semibold text-primary-dark"
+            >
+              03. Aksi Penanganan
+            </h2>
+            <p className="mt-0.5 text-xs text-neutral-dark/65">
+              Tandai apakah temuan sudah ditangani langsung di lapangan. Status
+              &ldquo;Sudah Diselesaikan&rdquo; dapat dipertimbangkan untuk bonus
+              poin oleh Kepala Gudang saat verifikasi.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-sm font-medium text-neutral-dark">
+              6. Aksi <span className="text-red-600">*</span>
+            </span>
+            <Controller
+              control={control}
+              name="fieldAction"
+              render={({ field }) => (
+                <FieldActionSelector
+                  value={field.value}
+                  onChange={field.onChange}
+                  hasError={Boolean(errors.fieldAction)}
+                />
+              )}
+            />
+            {errors.fieldAction ? (
+              <p role="alert" className="text-xs font-medium text-red-700">
+                {errors.fieldAction.message}
+              </p>
+            ) : (
+              <p className="text-xs leading-relaxed text-neutral-dark/55">
+                Pilih salah satu status. Bonus poin, bila ada, ditentukan
+                sepenuhnya oleh Kepala Gudang saat verifikasi.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Bagian 04: Foto / Bukti */}
         <section
           aria-labelledby="section-bukti"
           className="border-t border-border pt-6"
@@ -302,7 +374,7 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
               id="section-bukti"
               className="font-display text-base font-semibold text-primary-dark"
             >
-              03. Foto / Bukti
+              04. Foto / Bukti
             </h2>
             <p className="mt-0.5 text-xs text-neutral-dark/65">
               Sertakan dokumentasi visual agar tim teknis lebih cepat menilai
@@ -312,7 +384,7 @@ export function ReportForm({ onSubmitted, onProgressChange }: ReportFormProps) {
 
           <div className="space-y-1.5">
             <span className="block text-sm font-medium text-neutral-dark">
-              6. Foto / Bukti
+              7. Foto / Bukti
             </span>
             <Controller
               control={control}

@@ -9,3 +9,8 @@ coverage/
 .eslintcache
 .env*
 !.env.example
+serviceAccountKey*.json
+*adminsdk*.json
+secret/
+cloudinary_key.txt
+firebase key.txt

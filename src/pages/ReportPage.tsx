@@ -5,7 +5,7 @@ import { ReportSummaryPanel } from '@/components/report/ReportSummaryPanel';
 import { MainLayout } from '@/layouts/MainLayout';
 import type { SubmittedWarehouseReport } from '@/types/report';
 
-const TOTAL_REQUIRED_FIELDS = 5;
+const TOTAL_REQUIRED_FIELDS = 6;
 
 export function ReportPage() {
   const [submittedReport, setSubmittedReport] =

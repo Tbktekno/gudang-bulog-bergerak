@@ -1,11 +1,19 @@
 export type UrgencyLevel = 'Rendah' | 'Sedang' | 'Tinggi' | 'Darurat';
 
+export type FieldActionStatus = 'resolved' | 'unresolved' | 'cannot_resolve';
+
 export interface EvidencePhoto {
   id: string;
   name: string;
+  /** Ukuran berkas setelah kompresi WebP (byte). */
   size: number;
   type: string;
   previewUrl: string;
+  /** Dimensi hasil kompresi di browser. */
+  width?: number;
+  height?: number;
+  /** Ukuran berkas asli sebelum kompresi (byte). */
+  originalSize?: number;
   remoteUrl?: string;
   cloudinaryPublicId?: string;
 }
@@ -16,6 +24,7 @@ export interface WarehouseReportFormValues {
   urgency: UrgencyLevel;
   title: string;
   description: string;
+  fieldAction: FieldActionStatus;
   evidencePhotos: EvidencePhoto[];
 }
 
@@ -56,6 +65,8 @@ export interface Report {
   status: ReportStatus;
   impact?: ImpactLevel;
   points?: number;
+  fieldAction?: FieldActionStatus;
+  fieldBonusPoints?: number;
   verificationNote?: string;
   followUpAction?: FollowUpAction;
   verifiedAt?: string;
@@ -66,7 +77,10 @@ export interface VerificationPayload {
   decision: VerificationDecision;
   verifiedPriority: PriorityLevel;
   impact: ImpactLevel;
-  points?: number;
+  /** Poin dasar yang ditetapkan Kagud. */
+  basePoints: number;
+  /** Bonus tambahan yang diberikan Kagud (khusus temuan yang sudah diselesaikan). */
+  bonusPoints: number;
   verificationNote: string;
   followUpAction: FollowUpAction;
 }

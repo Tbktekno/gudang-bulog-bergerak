@@ -4,14 +4,14 @@ import { LeaderboardPodium } from '@/components/contributions/LeaderboardPodium'
 import { LeaderboardStats } from '@/components/contributions/LeaderboardStats';
 import { LeaderboardTable } from '@/components/contributions/LeaderboardTable';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import {
-  LEADERBOARD_PERIOD_META,
-  MOCK_REWARD_RECIPIENTS,
-} from '@/data/mockContributions';
+import { LEADERBOARD_PERIOD_META } from '@/data/contributions';
 import { useAppState } from '@/hooks/useAppState';
 import type { LeaderboardPeriod } from '@/types/contribution';
 import { cn } from '@/utils/cn';
-import { computeLeaderboard } from '@/utils/contributionHelpers';
+import {
+  buildRewardCandidates,
+  computeLeaderboard,
+} from '@/utils/contributionHelpers';
 
 const ITEMS_PER_PAGE = 6;
 const PERIOD_KEYS: LeaderboardPeriod[] = [
@@ -32,6 +32,11 @@ export function LeaderboardPage() {
     [reports, period],
   );
 
+  const rewardCandidates = useMemo(
+    () => buildRewardCandidates(reports),
+    [reports],
+  );
+
   const stats = useMemo(() => {
     const totalPointsDistributed = rankedContributors.reduce(
       (sum, item) => sum + item.totalPoints,
@@ -41,9 +46,9 @@ export function LeaderboardPage() {
       (sum, item) => sum + item.approvedReports,
       0,
     );
-    const totalRewardsAwarded = MOCK_REWARD_RECIPIENTS.filter(
-      (r) => r.status === 'awarded',
-    ).length;
+    const totalRewardsAwarded = new Set(
+      rewardCandidates.map((recipient) => recipient.userId),
+    ).size;
 
     return {
       totalContributors: rankedContributors.length,
@@ -51,7 +56,7 @@ export function LeaderboardPage() {
       totalApprovedReports,
       totalRewardsAwarded,
     };
-  }, [rankedContributors]);
+  }, [rankedContributors, rewardCandidates]);
 
   const topThree = useMemo(
     () => rankedContributors.slice(0, 3),
@@ -102,7 +107,7 @@ export function LeaderboardPage() {
             <span aria-hidden="true" className="text-neutral-dark/35">
               ·
             </span>
-            <span className="text-neutral-dark/65">Data Simulasi</span>
+            <span className="text-neutral-dark/65">Data Laporan Aktual</span>
           </div>
           <h2 className="font-display text-xl font-bold tracking-tight text-neutral-dark sm:text-2xl">
             Leaderboard Kontributor

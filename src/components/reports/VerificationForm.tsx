@@ -1,7 +1,8 @@
-import { Award, CheckCircle2, ShieldAlert, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, Info, ShieldAlert, XCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { getFieldActionOption } from '@/constants/report';
 import { PRIORITY_META, STATUS_META } from '@/data/mockReports';
 import type {
   ImpactLevel,
@@ -10,18 +11,15 @@ import type {
   VerificationPayload,
 } from '@/types/report';
 import { cn } from '@/utils/cn';
+import {
+  BASE_POINTS_BY_PRIORITY,
+  getTotalContributionPoints,
+} from '@/utils/reportPoints';
 
 interface VerificationFormProps {
   report: Report;
   onSubmitVerification: (payload: VerificationPayload) => void;
 }
-
-const SUGGESTED_POINTS: Record<PriorityLevel, number> = {
-  low: 10,
-  medium: 15,
-  high: 20,
-  emergency: 30,
-};
 
 const IMPACT_BY_PRIORITY: Record<PriorityLevel, ImpactLevel> = {
   low: 'small',
@@ -31,21 +29,30 @@ const IMPACT_BY_PRIORITY: Record<PriorityLevel, ImpactLevel> = {
 };
 
 const POINT_PRESETS = [10, 15, 20, 30] as const;
+const BONUS_PRESETS = [0, 5, 10, 15] as const;
 
 export function VerificationForm({
   report,
   onSubmitVerification,
 }: VerificationFormProps) {
   const initialPriority = report.verifiedPriority ?? report.submittedPriority;
+  const fieldActionInfo = getFieldActionOption(report.fieldAction);
+  const canReceiveBonus = report.fieldAction === 'resolved';
+  const storedBonus = report.fieldBonusPoints ?? 0;
+  const initialBasePoints =
+    report.points !== undefined
+      ? Math.max(0, report.points - storedBonus)
+      : BASE_POINTS_BY_PRIORITY[initialPriority];
   const [verifiedPriority, setVerifiedPriority] =
     useState<PriorityLevel>(initialPriority);
   const [pointsInput, setPointsInput] = useState<string>(
-    report.points !== undefined
-      ? String(report.points)
-      : String(SUGGESTED_POINTS[initialPriority]),
+    String(initialBasePoints),
   );
   const [pointsEditedManually, setPointsEditedManually] = useState(
     report.points !== undefined,
+  );
+  const [bonusInput, setBonusInput] = useState<string>(
+    canReceiveBonus ? String(storedBonus) : '0',
   );
   const [verificationNote, setVerificationNote] = useState<string>(
     report.verificationNote ?? '',
@@ -58,11 +65,21 @@ export function VerificationForm({
     report.status === 'approved' ||
     report.status === 'in_progress' ||
     report.status === 'completed';
+  const numericPointsInput = Number(pointsInput);
+  const numericBonusInput = Number(bonusInput);
+  const effectiveBonus =
+    canReceiveBonus && Number.isFinite(numericBonusInput)
+      ? Math.max(0, numericBonusInput)
+      : 0;
+  const projectedTotalPoints = getTotalContributionPoints(
+    Number.isFinite(numericPointsInput) ? numericPointsInput : 0,
+    effectiveBonus,
+  );
 
   const handlePriorityChange = (nextPriority: PriorityLevel) => {
     setVerifiedPriority(nextPriority);
     if (!pointsEditedManually) {
-      setPointsInput(String(SUGGESTED_POINTS[nextPriority]));
+      setPointsInput(String(BASE_POINTS_BY_PRIORITY[nextPriority]));
     }
   };
 
@@ -81,7 +98,24 @@ export function VerificationForm({
       parsedPoints < 0 ||
       parsedPoints > 100
     ) {
-      setFormError('Masukkan nilai poin antara 0 hingga 100.');
+      setFormError('Masukkan poin dasar antara 0 hingga 100.');
+      return;
+    }
+
+    const parsedBonus = canReceiveBonus ? Number(bonusInput) : 0;
+    if (
+      canReceiveBonus &&
+      (bonusInput.trim() === '' ||
+        Number.isNaN(parsedBonus) ||
+        parsedBonus < 0 ||
+        parsedBonus > 100)
+    ) {
+      setFormError('Masukkan bonus antara 0 hingga 100 poin.');
+      return;
+    }
+
+    if (parsedPoints + parsedBonus > 100) {
+      setFormError('Total poin dasar dan bonus tidak boleh melebihi 100 poin.');
       return;
     }
 
@@ -89,7 +123,8 @@ export function VerificationForm({
       decision: 'approve',
       verifiedPriority,
       impact: IMPACT_BY_PRIORITY[verifiedPriority],
-      points: parsedPoints,
+      basePoints: parsedPoints,
+      bonusPoints: parsedBonus,
       verificationNote: verificationNote.trim(),
       followUpAction: 'action_required',
     });
@@ -109,7 +144,8 @@ export function VerificationForm({
       decision: 'reject',
       verifiedPriority,
       impact: 'small',
-      points: undefined,
+      basePoints: 0,
+      bonusPoints: 0,
       verificationNote: verificationNote.trim(),
       followUpAction: 'none',
     });
@@ -141,6 +177,37 @@ export function VerificationForm({
                 · {report.points ?? 0} poin
               </span>
             ) : null}
+          </div>
+        ) : null}
+
+        {fieldActionInfo ? (
+          <div
+            className={cn(
+              'flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed',
+              canReceiveBonus
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-border bg-background/80 text-neutral-dark/75',
+            )}
+          >
+            {canReceiveBonus ? (
+              <Award
+                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                aria-hidden="true"
+              />
+            ) : (
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-neutral-dark/50"
+                aria-hidden="true"
+              />
+            )}
+            <p>
+              Aksi pelapor:{' '}
+              <strong className="font-semibold">{fieldActionInfo.label}</strong>
+              .{' '}
+              {canReceiveBonus
+                ? 'Temuan sudah diselesaikan di lapangan. Anda dapat memberikan bonus poin secara manual di bawah ini.'
+                : fieldActionInfo.description}
+            </p>
           </div>
         ) : null}
 
@@ -205,10 +272,10 @@ export function VerificationForm({
               htmlFor="verification-points"
               className="block text-sm font-medium text-neutral-dark"
             >
-              Poin Kontribusi
+              Poin Kontribusi Dasar
             </label>
             <span className="text-[11px] text-neutral-dark/55">
-              Otomatis sesuai prioritas
+              Ditentukan Kagud
             </span>
           </div>
 
@@ -249,11 +316,91 @@ export function VerificationForm({
                   setPointsEditedManually(true);
                   setFormError(null);
                 }}
-                aria-label="Nilai poin kontribusi"
+                aria-label="Nilai poin dasar kontribusi"
                 className="min-h-[38px] w-full rounded-xl border border-border bg-surface py-1.5 pl-9 pr-3 font-mono text-sm tabular-nums text-neutral-dark focus:border-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/30"
               />
             </div>
           </div>
+
+          {canReceiveBonus ? (
+            <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="verification-bonus"
+                  className="block text-sm font-medium text-emerald-950"
+                >
+                  Bonus Aksi Lapangan
+                </label>
+                <span className="text-[11px] font-medium text-emerald-800">
+                  Manual oleh Kagud
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {BONUS_PRESETS.map((preset) => {
+                  const isSelected = Number(bonusInput) === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setBonusInput(String(preset));
+                        setFormError(null);
+                      }}
+                      className={cn(
+                        'min-h-[38px] rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700',
+                        isSelected
+                          ? 'border-emerald-700 bg-emerald-700 text-white'
+                          : 'border-emerald-200 bg-surface text-emerald-900 hover:bg-emerald-100',
+                      )}
+                    >
+                      +{preset}
+                    </button>
+                  );
+                })}
+
+                <div className="relative flex min-w-[100px] flex-1 items-center">
+                  <Award
+                    className="pointer-events-none absolute left-3 h-4 w-4 text-emerald-700/60"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="verification-bonus"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={bonusInput}
+                    onChange={(event) => {
+                      setBonusInput(event.target.value);
+                      setFormError(null);
+                    }}
+                    aria-label="Nilai bonus aksi lapangan"
+                    className="min-h-[38px] w-full rounded-xl border border-emerald-200 bg-surface py-1.5 pl-9 pr-3 font-mono text-sm tabular-nums text-emerald-950 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                  />
+                </div>
+              </div>
+
+              <p className="text-[11px] leading-relaxed text-emerald-800">
+                Pelapor menandai temuan sudah diselesaikan. Besaran bonus
+                sepenuhnya ditentukan Kagud; tidak ada bonus otomatis.
+              </p>
+            </div>
+          ) : null}
+
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-dark/75">
+            <Award className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Total poin kontribusi:{' '}
+              <span className="font-mono font-semibold tabular-nums text-primary-dark">
+                {projectedTotalPoints}
+              </span>{' '}
+              poin
+              {effectiveBonus > 0
+                ? ` (dasar ${Number.isFinite(numericPointsInput) ? numericPointsInput : 0} + bonus ${effectiveBonus})`
+                : ''}
+            </span>
+          </p>
         </div>
 
         {/* 3. Catatan Kagud */}

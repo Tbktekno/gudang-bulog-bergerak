@@ -77,6 +77,11 @@
           "enum": ["low", "medium", "high", "emergency"],
           "description": "Tingkat urgensi awal dari pelapor"
         },
+        "fieldAction": {
+          "type": "string",
+          "enum": ["resolved", "unresolved", "cannot_resolve"],
+          "description": "Status aksi penanganan temuan oleh pelapor: sudah diselesaikan di lapangan, belum diselesaikan, atau tidak dapat diselesaikan."
+        },
         "verifiedPriority": {
           "type": "string",
           "enum": ["low", "medium", "high", "emergency"],
@@ -100,7 +105,13 @@
         },
         "points": {
           "type": "number",
-          "description": "Poin kontribusi yang disetujui Kagud (0-100)",
+          "description": "Total poin kontribusi yang disetujui Kagud, termasuk bonus aksi lapangan (0-100)",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "fieldBonusPoints": {
+          "type": "number",
+          "description": "Bonus poin yang diberikan manual oleh Kagud untuk temuan yang sudah diselesaikan (0-100), termasuk dalam total points",
           "minimum": 0,
           "maximum": 100
         },
@@ -136,6 +147,7 @@
         "location",
         "createdAt",
         "submittedPriority",
+        "fieldAction",
         "status"
       ]
     },

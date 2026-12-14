@@ -127,7 +127,7 @@ export function Topbar({ title, breadcrumbs, onOpenMobileMenu }: TopbarProps) {
             {notifOpen ? (
               <div
                 role="region"
-                aria-label="Daftar Notifikasi Simulasi"
+                aria-label="Daftar Notifikasi"
                 className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg sm:w-96"
               >
                 <div className="flex items-center justify-between border-b border-border px-4 py-3">

@@ -3,6 +3,7 @@ import { id as idLocale } from 'date-fns/locale';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   CheckCircle2,
   FileSearch,
 } from 'lucide-react';
@@ -117,6 +118,12 @@ export function ReportTable({
                     })}
                   </span>
                 </p>
+                {report.fieldAction === 'resolved' ? (
+                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    <Award className="h-3 w-3" aria-hidden="true" />
+                    Tuntas di lapangan
+                  </span>
+                ) : null}
               </div>
 
               <div className="flex items-center justify-between gap-2">
@@ -221,6 +228,12 @@ export function ReportTable({
                     <span className="block truncate text-xs text-neutral-dark/55">
                       {report.location}
                     </span>
+                    {report.fieldAction === 'resolved' ? (
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                        <Award className="h-3 w-3" aria-hidden="true" />
+                        Tuntas di lapangan
+                      </span>
+                    ) : null}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5 text-xs text-neutral-dark/80">
                     {report.category}

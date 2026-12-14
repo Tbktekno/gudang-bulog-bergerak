@@ -43,8 +43,8 @@ export function ReportSummaryPanel({
         </div>
 
         <p className="mt-2.5 text-xs leading-relaxed text-neutral-dark/65">
-          Lengkapi nama pelapor, unit atau lokasi gudang, urgensi, judul, serta
-          deskripsi kondisi sebelum mengirim.
+          Lengkapi nama pelapor, unit atau lokasi gudang, urgensi, judul,
+          deskripsi kondisi, serta aksi penanganan sebelum mengirim.
         </p>
 
         <div className="mt-6 hidden border-t border-border pt-5 lg:block">

@@ -1,4 +1,4 @@
-import type { UrgencyLevel } from '@/types/report';
+import type { FieldActionStatus, UrgencyLevel } from '@/types/report';
 
 export interface UrgencyOption {
   value: UrgencyLevel;
@@ -33,6 +33,65 @@ export const URGENCY_OPTIONS: UrgencyOption[] = [
     guidance: 'Membahayakan keselamatan kerja atau keamanan stok segera.',
   },
 ];
+
+export interface FieldActionOption {
+  value: FieldActionStatus;
+  label: string;
+  shortHint: string;
+  description: string;
+  badgeVariant: 'success' | 'warning' | 'neutral';
+  dotClass: string;
+}
+
+export const FIELD_ACTION_OPTIONS: FieldActionOption[] = [
+  {
+    value: 'resolved',
+    label: 'Sudah Diselesaikan',
+    shortHint: 'Tuntas di lapangan',
+    description:
+      'Temuan sudah ditangani langsung di lapangan oleh pelapor. Kepala Gudang dapat memberikan bonus poin tambahan saat verifikasi.',
+    badgeVariant: 'success',
+    dotClass: 'bg-emerald-600',
+  },
+  {
+    value: 'unresolved',
+    label: 'Belum Diselesaikan',
+    shortHint: 'Perlu tindak lanjut',
+    description:
+      'Temuan masih memerlukan tindak lanjut dari tim gudang dan belum tuntas di lapangan.',
+    badgeVariant: 'warning',
+    dotClass: 'bg-amber-500',
+  },
+  {
+    value: 'cannot_resolve',
+    label: 'Tidak Dapat Diselesaikan',
+    shortHint: 'Butuh bantuan teknis',
+    description:
+      'Temuan tidak dapat diselesaikan langsung di lapangan karena membutuhkan bantuan teknis, alat, atau sumber daya tambahan.',
+    badgeVariant: 'neutral',
+    dotClass: 'bg-neutral-dark/50',
+  },
+];
+
+export function getFieldActionOption(
+  action?: FieldActionStatus,
+): FieldActionOption | undefined {
+  return FIELD_ACTION_OPTIONS.find((option) => option.value === action);
+}
+
+export function getFieldActionLabel(action?: FieldActionStatus): string {
+  return getFieldActionOption(action)?.label ?? 'Tidak Tercatat';
+}
+
+export const WAREHOUSE_LOCATIONS = [
+  'Gd Tuoy',
+  'Gd Mataiwoi',
+  'Gd Jr Perkasa',
+  'Gd SRG Pemda Konawe',
+  'Gd Wawowanggu Toroaha',
+] as const;
+
+export type WarehouseLocation = (typeof WAREHOUSE_LOCATIONS)[number];
 
 export const REPORT_SCOPE_ITEMS = [
   {

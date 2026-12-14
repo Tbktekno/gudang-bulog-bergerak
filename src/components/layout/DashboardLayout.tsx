@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Topbar, type BreadcrumbItem } from '@/components/layout/Topbar';
-import { MOCK_CONTRIBUTOR_PROFILES } from '@/data/mockContributions';
 import { useAppState } from '@/hooks/useAppState';
+import { findContributorProfile } from '@/utils/contributionHelpers';
 
 interface PageHeaderMeta {
   title: string;
@@ -15,7 +15,7 @@ export function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const { getReportById, backendSyncError } = useAppState();
+  const { getReportById, backendSyncError, reports } = useAppState();
 
   const resolvePageMeta = (): PageHeaderMeta => {
     const path = location.pathname;
@@ -74,9 +74,7 @@ export function DashboardLayout() {
       const contributorId = decodeURIComponent(
         path.replace('/contributors/', ''),
       );
-      const contributor = MOCK_CONTRIBUTOR_PROFILES.find(
-        (item) => item.id === contributorId,
-      );
+      const contributor = findContributorProfile(reports, contributorId);
       if (contributor) {
         return {
           title: `Kontributor · ${contributor.name}`,

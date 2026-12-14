@@ -1,18 +1,20 @@
 import { format } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import { doc, setDoc } from 'firebase/firestore';
-import {
-  db,
-  handleFirestoreError,
-  isFirebaseConfigured,
-  OperationType,
-} from '@/config/firebase';
+import { db, isFirebaseConfigured, OperationType } from '@/config/firebase';
 import {
   ACCEPTED_PHOTO_TYPES,
+  getFieldActionLabel,
   MAX_PHOTO_FILE_SIZE_BYTES,
 } from '@/constants/report';
 import { ACTIVE_WAREHOUSE_NAME } from '@/data/mockReports';
 import { uploadEvidenceToCloudinary } from '@/services/cloudinaryService';
+import {
+  blobToDataUrl,
+  compressImageToWebp,
+  EVIDENCE_IMAGE_COMPRESSION_OPTIONS,
+  replaceFileExtension,
+} from '@/services/imageCompressionService';
 import type {
   EvidencePhoto,
   PriorityLevel,
@@ -62,67 +64,36 @@ export function validatePhotoFile(file: File): string | null {
 }
 
 export async function processEvidenceImage(file: File): Promise<EvidencePhoto> {
-  const rawDataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-      } else {
-        reject(new Error('Gagal membaca berkas gambar.'));
-      }
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  try {
+    // Kompres & konversi ke WebP di browser sebelum laporan dikirim.
+    const compressed = await compressImageToWebp(
+      file,
+      EVIDENCE_IMAGE_COMPRESSION_OPTIONS,
+    );
+
+    return {
+      id,
+      name: replaceFileExtension(file.name, compressed.extension),
+      size: compressed.compressedSize,
+      type: compressed.mimeType,
+      previewUrl: compressed.dataUrl,
+      width: compressed.width,
+      height: compressed.height,
+      originalSize: compressed.originalSize,
     };
-    reader.onerror = () => reject(new Error('Gagal membaca berkas gambar.'));
-    reader.readAsDataURL(file);
-  });
-
-  const compressedUrl = await compressImageDataUrl(rawDataUrl);
-
-  return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: file.name,
-    size: file.size,
-    type: file.type || 'image/jpeg',
-    previewUrl: compressedUrl,
-  };
-}
-
-function compressImageDataUrl(dataUrl: string): Promise<string> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const maxDimension = 1280;
-      let { width, height } = img;
-
-      if (width > maxDimension || height > maxDimension) {
-        if (width >= height) {
-          height = Math.round((height * maxDimension) / width);
-          width = maxDimension;
-        } else {
-          width = Math.round((width * maxDimension) / height);
-          height = maxDimension;
-        }
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(dataUrl);
-        return;
-      }
-
-      ctx.drawImage(img, 0, 0, width, height);
-      try {
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
-      } catch {
-        resolve(dataUrl);
-      }
+  } catch {
+    // Browser gagal men-dekode/meng-encode gambar: pertahankan berkas asli
+    // agar pelapor tetap bisa mengirim laporan.
+    return {
+      id,
+      name: file.name,
+      size: file.size,
+      type: file.type || 'image/jpeg',
+      previewUrl: await blobToDataUrl(file),
     };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
+  }
 }
 
 export function saveReportLocally(
@@ -188,6 +159,7 @@ export async function submitReportToBackend(
       location: values.unitLocation.trim(),
       createdAt: submittedAt,
       submittedPriority: mapUrgencyToPriority(values.urgency),
+      fieldAction: values.fieldAction,
       status: 'pending',
     };
 
@@ -200,7 +172,16 @@ export async function submitReportToBackend(
       await setDoc(doc(db, 'reports', reportId), firestorePayload);
       syncedToBackend = true;
     } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `reports/${reportId}`);
+      // Jangan gagalkan alur pelaporan: simpan lokal sebagai fallback
+      // hingga aturan Firestore / koneksi siap.
+      console.error(
+        'Firestore Error:',
+        JSON.stringify({
+          error: error instanceof Error ? error.message : String(error),
+          operationType: OperationType.CREATE,
+          path: `reports/${reportId}`,
+        }),
+      );
     }
   }
 
@@ -234,6 +215,11 @@ export function buildReportSummaryText(
     `Urgensi: ${report.urgency}`,
     `Judul Laporan: ${report.title}`,
     `Deskripsi: ${report.description}`,
+    `Aksi Penanganan: ${getFieldActionLabel(report.fieldAction)}${
+      report.fieldAction === 'resolved'
+        ? ' (dapat dinilai bonus poin oleh Kepala Gudang saat verifikasi)'
+        : ''
+    }`,
     `Lampiran Foto: ${report.evidencePhotos.length} berkas`,
   ].join('\n');
 }

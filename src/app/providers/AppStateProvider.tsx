@@ -18,6 +18,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -102,14 +103,35 @@ function readStoredUser(): AuthUser | null {
   return null;
 }
 
+function buildNotificationsFromReports(
+  reports: Report[],
+): SimulatedNotification[] {
+  return reports
+    .filter((report) => report.status === 'pending')
+    .slice(0, 8)
+    .map((report) => ({
+      id: `NTF-${report.id}`,
+      title: `Laporan Baru ${report.id}`,
+      description: `${report.title} · ${report.location}`,
+      timestamp: report.createdAt,
+      read: false,
+      reportId: report.id,
+      priority: report.submittedPriority,
+    }));
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() =>
     isFirebaseConfigured ? null : readStoredUser(),
   );
-  const [reports, setReports] = useState<Report[]>(MOCK_REPORTS);
-  const [notifications, setNotifications] = useState<SimulatedNotification[]>(
-    INITIAL_NOTIFICATIONS,
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [reports, setReports] = useState<Report[]>(() =>
+    isFirebaseConfigured ? [] : MOCK_REPORTS,
   );
+  const [notifications, setNotifications] = useState<SimulatedNotification[]>(
+    () => (isFirebaseConfigured ? [] : INITIAL_NOTIFICATIONS),
+  );
+  const notificationsBootstrappedRef = useRef(false);
   const [backendSyncError, setBackendSyncError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -125,10 +147,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
 
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
       if (fbUser) {
         setUser(mapFirebaseUser(fbUser));
       } else {
-        setUser(null);
+        setUser((current) =>
+          current?.id === DEMO_KAGUD_USER.id ? current : null,
+        );
+        setReports(isFirebaseConfigured ? [] : MOCK_REPORTS);
+        setNotifications(isFirebaseConfigured ? [] : INITIAL_NOTIFICATIONS);
+        notificationsBootstrappedRef.current = false;
       }
     });
 
@@ -136,7 +164,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !db || !user) {
+    if (!isFirebaseConfigured || !db || !firebaseUser) {
       return;
     }
 
@@ -158,6 +186,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           } as Report;
         });
         setReports(liveReports);
+        if (!notificationsBootstrappedRef.current) {
+          setNotifications(buildNotificationsFromReports(liveReports));
+          notificationsBootstrappedRef.current = true;
+        }
       },
       (error) => {
         const message = error instanceof Error ? error.message : String(error);
@@ -176,7 +208,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     );
 
     return () => unsubscribe();
-  }, [user]);
+  }, [firebaseUser]);
 
   const login = useCallback(
     async (
@@ -184,6 +216,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       password: string,
       rememberMe: boolean,
     ): Promise<LoginResult> => {
+      const normalizedIdentifier = identifier.trim().toLowerCase();
+      const validIdentifiers = [
+        DEMO_KAGUD_USER.email.toLowerCase(),
+        DEMO_KAGUD_USER.username.toLowerCase(),
+      ];
+      const isDemoCredentials =
+        validIdentifiers.includes(normalizedIdentifier) &&
+        password === 'gbb2026';
+
       if (isFirebaseConfigured && auth) {
         try {
           const email = identifier.trim();
@@ -197,6 +238,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         } catch (error) {
           const message =
             error instanceof Error ? error.message : 'Gagal masuk ke Firebase.';
+
           if (
             message.includes('auth/invalid-credential') ||
             message.includes('auth/wrong-password') ||
@@ -205,6 +247,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             return {
               success: false,
               error: 'Email atau kata sandi Firebase tidak sesuai.',
+            };
+          }
+          if (
+            message.includes('auth/configuration-not-found') ||
+            message.includes('CONFIGURATION_NOT_FOUND')
+          ) {
+            return {
+              success: false,
+              error:
+                'Firebase Authentication belum diaktifkan pada project ini. Aktifkan di Firebase Console terlebih dahulu.',
             };
           }
           return {
@@ -217,20 +269,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
       await new Promise((resolve) => window.setTimeout(resolve, 420));
 
-      const normalizedIdentifier = identifier.trim().toLowerCase();
-      const validIdentifiers = [
-        DEMO_KAGUD_USER.email.toLowerCase(),
-        DEMO_KAGUD_USER.username.toLowerCase(),
-      ];
-
-      if (
-        !validIdentifiers.includes(normalizedIdentifier) ||
-        password !== 'gbb2026'
-      ) {
+      if (!isDemoCredentials) {
         return {
           success: false,
           error:
-            'Username/email atau kata sandi simulasi tidak sesuai. Periksa informasi bantuan login di bawah.',
+            'Username/email atau kata sandi lokal tidak sesuai. Periksa informasi bantuan login di bawah.',
         };
       }
 
@@ -294,8 +337,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     if (isFirebaseConfigured && auth) {
       void signOut(auth);
-      setReports(MOCK_REPORTS);
     }
+    setFirebaseUser(null);
+    setReports(isFirebaseConfigured ? [] : MOCK_REPORTS);
+    setNotifications(isFirebaseConfigured ? [] : INITIAL_NOTIFICATIONS);
+    notificationsBootstrappedRef.current = false;
     setUser(null);
   }, []);
 
@@ -306,39 +352,49 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const verifyReport = useCallback(
     (reportId: string, payload: VerificationPayload): Report | null => {
-      let updatedReport: Report | null = null;
+      const currentReport = reports.find((item) => item.id === reportId);
+      if (!currentReport) {
+        return null;
+      }
+
       const nowIso = new Date().toISOString();
       const verifierName = user?.name ?? DEMO_KAGUD_USER.name;
       const isApproved = payload.decision === 'approve';
+      const requestedBonus =
+        isApproved && currentReport.fieldAction === 'resolved'
+          ? Math.min(100, Math.max(0, payload.bonusPoints))
+          : 0;
+      const basePoints = Math.min(100, Math.max(0, payload.basePoints));
+      const awardedPoints = isApproved
+        ? Math.min(100, basePoints + requestedBonus)
+        : 0;
+      const fieldBonusPoints = Math.min(requestedBonus, awardedPoints);
+
+      const updatedReport: Report = {
+        ...currentReport,
+        status: isApproved ? 'approved' : 'rejected',
+        verifiedPriority: payload.verifiedPriority,
+        impact: payload.impact,
+        points: awardedPoints,
+        fieldBonusPoints,
+        verificationNote: payload.verificationNote.trim(),
+        followUpAction: payload.followUpAction,
+        verifiedAt: nowIso,
+        verifiedBy: verifierName,
+      };
 
       setReports((prev) =>
-        prev.map((item) => {
-          if (item.id !== reportId) {
-            return item;
-          }
-
-          updatedReport = {
-            ...item,
-            status: isApproved ? 'approved' : 'rejected',
-            verifiedPriority: payload.verifiedPriority,
-            impact: payload.impact,
-            points: isApproved ? (payload.points ?? 0) : 0,
-            verificationNote: payload.verificationNote.trim(),
-            followUpAction: payload.followUpAction,
-            verifiedAt: nowIso,
-            verifiedBy: verifierName,
-          };
-          return updatedReport;
-        }),
+        prev.map((item) => (item.id === reportId ? updatedReport : item)),
       );
 
       if (isFirebaseConfigured && db && auth?.currentUser) {
         const updatePayload: Record<string, unknown> = {
-          status: isApproved ? 'approved' : 'rejected',
+          status: updatedReport.status,
           verifiedPriority: payload.verifiedPriority,
           impact: payload.impact,
-          points: isApproved ? (payload.points ?? 0) : 0,
-          verificationNote: payload.verificationNote.trim(),
+          points: awardedPoints,
+          fieldBonusPoints,
+          verificationNote: updatedReport.verificationNote,
           followUpAction: payload.followUpAction,
           verifiedAt: nowIso,
           verifiedBy: verifierName,
@@ -361,31 +417,40 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         );
       }
 
-      if (updatedReport) {
-        const verified: Report = updatedReport;
-        setNotifications((prev) => [
-          {
-            id: `NTF-${Date.now()}`,
-            title:
-              payload.decision === 'approve'
-                ? `Laporan ${verified.id} Disetujui`
-                : `Laporan ${verified.id} Ditolak`,
-            description:
-              payload.decision === 'approve'
-                ? `Prioritas ditetapkan ke ${payload.verifiedPriority === 'emergency' ? 'Darurat' : payload.verifiedPriority === 'high' ? 'Tinggi' : payload.verifiedPriority === 'medium' ? 'Sedang' : 'Rendah'} dengan ${payload.points ?? 0} poin.`
-                : `Catatan penolakan telah disimpan untuk laporan "${verified.title}".`,
-            timestamp: nowIso,
-            read: false,
-            reportId: verified.id,
-            priority: payload.verifiedPriority,
-          },
-          ...prev,
-        ]);
-      }
+      setNotifications((prev) => [
+        {
+          id: `NTF-${Date.now()}`,
+          title:
+            payload.decision === 'approve'
+              ? `Laporan ${updatedReport.id} Disetujui`
+              : `Laporan ${updatedReport.id} Ditolak`,
+          description:
+            payload.decision === 'approve'
+              ? `Prioritas ditetapkan ke ${
+                  payload.verifiedPriority === 'emergency'
+                    ? 'Darurat'
+                    : payload.verifiedPriority === 'high'
+                      ? 'Tinggi'
+                      : payload.verifiedPriority === 'medium'
+                        ? 'Sedang'
+                        : 'Rendah'
+                } dengan ${awardedPoints} poin${
+                  fieldBonusPoints > 0
+                    ? ` (termasuk bonus dari Kagud +${fieldBonusPoints})`
+                    : ''
+                }.`
+              : `Catatan penolakan telah disimpan untuk laporan "${updatedReport.title}".`,
+          timestamp: nowIso,
+          read: false,
+          reportId: updatedReport.id,
+          priority: payload.verifiedPriority,
+        },
+        ...prev,
+      ]);
 
       return updatedReport;
     },
-    [user],
+    [user, reports],
   );
 
   const markNotificationRead = useCallback((notificationId: string) => {

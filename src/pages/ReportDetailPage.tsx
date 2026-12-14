@@ -31,7 +31,7 @@ export function ReportDetailPage() {
         <p className="mt-1.5 text-sm text-neutral-dark/70">
           Laporan dengan ID{' '}
           <span className="font-mono font-semibold">{id}</span> tidak tersedia
-          pada data simulasi saat ini.
+          pada data laporan saat ini.
         </p>
         <div className="mt-6">
           <Link to="/reports">
@@ -55,7 +55,11 @@ export function ReportDetailPage() {
     if (updated) {
       setFeedbackMessage(
         payload.decision === 'approve'
-          ? `Laporan ${updated.id} berhasil disetujui dengan ${updated.points ?? 0} poin kontribusi.`
+          ? `Laporan ${updated.id} berhasil disetujui dengan ${updated.points ?? 0} poin kontribusi${
+              (updated.fieldBonusPoints ?? 0) > 0
+                ? ` (termasuk bonus dari Kagud +${updated.fieldBonusPoints} poin)`
+                : ''
+            }.`
           : `Laporan ${updated.id} berhasil ditandai Ditolak beserta alasan penolakan.`,
       );
       window.scrollTo({ top: 0, behavior: 'smooth' });

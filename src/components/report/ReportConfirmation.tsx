@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Check, CheckCircle2, Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { getFieldActionLabel } from '@/constants/report';
 import {
   buildReportSummaryText,
   formatReportTimestamp,
@@ -107,9 +108,23 @@ export function ReportConfirmation({
           </dd>
         </div>
 
+        <div className="grid gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
+          <dt className="text-xs font-medium text-neutral-dark/60">6. Aksi</dt>
+          <dd className="text-sm font-medium text-neutral-dark sm:col-span-2">
+            <span className="font-semibold">
+              {getFieldActionLabel(report.fieldAction)}
+            </span>
+            {report.fieldAction === 'resolved' ? (
+              <span className="ml-2 inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                Dapat dinilai bonus oleh Kagud
+              </span>
+            ) : null}
+          </dd>
+        </div>
+
         <div className="grid gap-2 py-3.5 sm:grid-cols-3 sm:gap-4">
           <dt className="text-xs font-medium text-neutral-dark/60">
-            6. Foto / Bukti
+            7. Foto / Bukti
           </dt>
           <dd className="sm:col-span-2">
             {report.evidencePhotos.length === 0 ? (

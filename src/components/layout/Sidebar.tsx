@@ -29,7 +29,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
-  const { user, logout, reports } = useAppState();
+  const { logout, reports } = useAppState();
   const navigate = useNavigate();
 
   const pendingCount = reports.filter((r) => r.status === 'pending').length;
@@ -219,38 +219,13 @@ export function Sidebar({
           })}
         </nav>
 
-        {/* User Profile & Logout */}
+        {/* Logout */}
         <div className="border-t border-border p-3">
-          <div className="flex items-center gap-3 rounded-xl bg-background/80 p-2">
-            <div
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-dark font-display text-xs font-bold text-accent"
-            >
-              {user?.avatarInitials ?? 'KG'}
-            </div>
-
-            <div
-              className={cn(
-                'min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ease-out',
-                isCompact
-                  ? 'pointer-events-none w-0 -translate-x-1 opacity-0'
-                  : 'flex-1 translate-x-0 opacity-100',
-              )}
-            >
-              <p className="truncate text-sm font-semibold text-neutral-dark">
-                {user?.name ?? 'Kepala Gudang'}
-              </p>
-              <p className="truncate text-xs text-neutral-dark/60">
-                {user?.role ?? 'Kepala Gudang'} · {user?.warehouse}
-              </p>
-            </div>
-          </div>
-
           <button
             type="button"
             onClick={handleLogout}
             title={isCompact ? 'Keluar' : undefined}
-            className="mt-2 flex min-h-[40px] w-full items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-neutral-dark/80 transition-colors duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark"
+            className="flex min-h-[40px] w-full items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-neutral-dark/80 transition-colors duration-200 hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark"
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span

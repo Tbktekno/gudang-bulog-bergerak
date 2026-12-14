@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
-  MapPin,
   Wrench,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -21,10 +20,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/Card';
-import { ACTIVE_WAREHOUSE_NAME, PRIORITY_META } from '@/data/mockReports';
+import { PRIORITY_META } from '@/data/mockReports';
 import { useAppState } from '@/hooks/useAppState';
 import type { PriorityLevel, Report } from '@/types/report';
 import { cn } from '@/utils/cn';
+import { BASE_POINTS_BY_PRIORITY } from '@/utils/reportPoints';
 
 const INITIAL_FILTERS: ReportFilterState = {
   search: '',
@@ -32,13 +32,6 @@ const INITIAL_FILTERS: ReportFilterState = {
   priority: '',
   status: '',
   dateRange: '',
-};
-
-const QUICK_POINTS: Record<PriorityLevel, number> = {
-  low: 10,
-  medium: 15,
-  high: 20,
-  emergency: 30,
 };
 
 const QUICK_IMPACT: Record<PriorityLevel, 'small' | 'medium' | 'large'> = {
@@ -49,7 +42,7 @@ const QUICK_IMPACT: Record<PriorityLevel, 'small' | 'medium' | 'large'> = {
 };
 
 export function DashboardPage() {
-  const { user, reports, verifyReport } = useAppState();
+  const { reports, verifyReport } = useAppState();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<ReportFilterState>(INITIAL_FILTERS);
   const [approvedNotice, setApprovedNotice] = useState<string | null>(null);
@@ -167,53 +160,29 @@ export function DashboardPage() {
 
   const handleQuickApprove = (report: Report) => {
     const priority = report.verifiedPriority ?? report.submittedPriority;
-    const points = QUICK_POINTS[priority];
     const updated = verifyReport(report.id, {
       decision: 'approve',
       verifiedPriority: priority,
       impact: QUICK_IMPACT[priority],
-      points,
+      basePoints: BASE_POINTS_BY_PRIORITY[priority],
+      bonusPoints: 0,
       verificationNote: '',
       followUpAction: 'action_required',
     });
     if (updated) {
+      const bonusText =
+        (updated.fieldBonusPoints ?? 0) > 0
+          ? `, termasuk bonus dari Kagud +${updated.fieldBonusPoints}`
+          : '';
       setApprovedNotice(
-        `Laporan ${updated.id} (${updated.title}) berhasil disetujui (+${points} poin).`,
+        `Laporan ${updated.id} (${updated.title}) berhasil disetujui (+${updated.points ?? 0} poin${bonusText}).`,
       );
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* A. Welcome Section */}
-      <section className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:items-center sm:p-6">
-        <div className="space-y-1">
-          <h2 className="font-display text-xl font-bold tracking-tight text-primary-dark sm:text-2xl">
-            Selamat Datang, Kepala Gudang
-          </h2>
-          <p className="text-sm text-neutral-dark/70">
-            Berikut ringkasan laporan dan aktivitas gudang yang memerlukan
-            perhatian Anda.
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2.5 rounded-xl border border-border bg-background px-4 py-2.5">
-          <MapPin
-            className="h-4 w-4 shrink-0 text-primary-dark"
-            aria-hidden="true"
-          />
-          <div>
-            <span className="block text-[11px] font-medium text-neutral-dark/60">
-              Gudang Aktif
-            </span>
-            <span className="block font-display text-sm font-bold text-primary-dark">
-              {user?.warehouse ?? ACTIVE_WAREHOUSE_NAME}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* B. Summary Cards */}
+      {/* A. Summary Cards */}
       <section
         aria-label="Ringkasan Statistik Laporan"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -255,7 +224,7 @@ export function DashboardPage() {
         })}
       </section>
 
-      {/* C. Priority Overview */}
+      {/* B. Priority Overview */}
       <section aria-labelledby="priority-overview-title">
         <Card>
           <CardHeader className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
@@ -307,7 +276,7 @@ export function DashboardPage() {
         </Card>
       </section>
 
-      {/* D. Recent Reports */}
+      {/* C. Recent Reports */}
       <section aria-labelledby="recent-reports-title">
         <Card>
           <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">

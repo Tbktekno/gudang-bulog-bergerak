@@ -3,6 +3,12 @@ import {
   getCloudinaryUploadEndpoint,
   isCloudinaryUnsignedConfigured,
 } from '@/config/cloudinary';
+import {
+  compressImageToWebp,
+  dataUrlToBlob,
+  EVIDENCE_IMAGE_COMPRESSION_OPTIONS,
+  replaceFileExtension,
+} from '@/services/imageCompressionService';
 import type { EvidencePhoto } from '@/types/report';
 
 export interface UploadedEvidenceResult {
@@ -27,19 +33,42 @@ interface CloudinaryUploadApiResponse {
   error?: { message?: string };
 }
 
-function dataUrlToBlob(dataUrl: string): Blob {
-  const [header, base64Data] = dataUrl.split(',');
-  if (!base64Data) {
-    throw new Error('Data gambar tidak valid.');
+interface PreparedEvidenceFile {
+  blob: Blob;
+  fileName: string;
+}
+
+/**
+ * Pastikan berkas yang dikirim ke Cloudinary selalu WebP. Foto lama/berkas
+ * yang belum terkonversi (mis. laporan tersimpan lokal) dikompres ulang di
+ * background sebelum diunggah sehingga tidak membebani jaringan.
+ */
+async function prepareEvidenceFile(
+  photo: EvidencePhoto,
+): Promise<PreparedEvidenceFile> {
+  const originalBlob = dataUrlToBlob(photo.previewUrl);
+  const originalName = photo.name?.trim() || 'evidence';
+
+  if (originalBlob.type === 'image/webp') {
+    return {
+      blob: originalBlob,
+      fileName: replaceFileExtension(originalName, 'webp'),
+    };
   }
-  const mimeMatch = header.match(/data:(.*?);base64/);
-  const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-  const binary = atob(base64Data);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
+
+  try {
+    const compressed = await compressImageToWebp(
+      originalBlob,
+      EVIDENCE_IMAGE_COMPRESSION_OPTIONS,
+    );
+    return {
+      blob: compressed.blob,
+      fileName: replaceFileExtension(originalName, compressed.extension),
+    };
+  } catch {
+    // Biarkan Cloudinary melakukan konversi bila browser tidak bisa.
+    return { blob: originalBlob, fileName: originalName };
   }
-  return new Blob([bytes], { type: mimeType });
 }
 
 async function fetchSignedUploadParams(): Promise<CloudinarySignatureResponse | null> {
@@ -74,7 +103,7 @@ export async function uploadEvidenceToCloudinary(
     };
   }
 
-  const fileBlob = dataUrlToBlob(photo.previewUrl);
+  const { blob: fileBlob, fileName } = await prepareEvidenceFile(photo);
 
   // 1) Gunakan signed upload dari backend Express apabila CLOUDINARY_API_SECRET tersedia
   const signedParams = await fetchSignedUploadParams();
@@ -86,7 +115,7 @@ export async function uploadEvidenceToCloudinary(
     signedParams.timestamp
   ) {
     const formData = new FormData();
-    formData.append('file', fileBlob, photo.name || 'evidence.jpg');
+    formData.append('file', fileBlob, fileName);
     formData.append('api_key', signedParams.apiKey);
     formData.append('timestamp', String(signedParams.timestamp));
     formData.append('signature', signedParams.signature);
@@ -123,7 +152,7 @@ export async function uploadEvidenceToCloudinary(
   // 2) Fallback ke mode unsigned preset apabila VITE_CLOUDINARY_* diisi
   if (isCloudinaryUnsignedConfigured) {
     const formData = new FormData();
-    formData.append('file', fileBlob, photo.name || 'evidence.jpg');
+    formData.append('file', fileBlob, fileName);
     formData.append('upload_preset', cloudinaryConfig.uploadPreset);
     formData.append('folder', cloudinaryConfig.folder);
 

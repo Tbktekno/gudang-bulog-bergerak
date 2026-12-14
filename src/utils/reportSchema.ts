@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_EVIDENCE_PHOTOS } from '@/constants/report';
+import { MAX_EVIDENCE_PHOTOS, WAREHOUSE_LOCATIONS } from '@/constants/report';
 
 export const evidencePhotoSchema = z.object({
   id: z.string(),
@@ -7,6 +7,9 @@ export const evidencePhotoSchema = z.object({
   size: z.number(),
   type: z.string(),
   previewUrl: z.string().min(1),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  originalSize: z.number().optional(),
 });
 
 export const warehouseReportSchema = z.object({
@@ -18,8 +21,11 @@ export const warehouseReportSchema = z.object({
   unitLocation: z
     .string()
     .trim()
-    .min(2, 'Unit atau lokasi gudang wajib diisi.')
-    .max(120, 'Unit atau lokasi maksimal 120 karakter.'),
+    .min(1, 'Unit atau lokasi gudang wajib dipilih.')
+    .refine(
+      (value) => (WAREHOUSE_LOCATIONS as readonly string[]).includes(value),
+      'Pilih unit atau lokasi gudang dari daftar yang tersedia.',
+    ),
   urgency: z.enum(['Rendah', 'Sedang', 'Tinggi', 'Darurat'], {
     message: 'Pilih tingkat urgensi laporan.',
   }),
@@ -33,6 +39,9 @@ export const warehouseReportSchema = z.object({
     .trim()
     .min(10, 'Jelaskan kondisi minimal 10 karakter agar mudah ditindaklanjuti.')
     .max(1500, 'Deskripsi maksimal 1.500 karakter.'),
+  fieldAction: z.enum(['resolved', 'unresolved', 'cannot_resolve'], {
+    message: 'Pilih status aksi penanganan temuan.',
+  }),
   evidencePhotos: z
     .array(evidencePhotoSchema)
     .max(

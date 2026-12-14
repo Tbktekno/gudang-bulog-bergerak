@@ -1,4 +1,4 @@
-import type { PriorityLevel, ReportStatus } from '@/types/report';
+import type { ImpactLevel, PriorityLevel, ReportStatus } from '@/types/report';
 
 export type UserRole = 'employee' | 'outsourcing';
 
@@ -48,17 +48,19 @@ export interface ContributorReportHistoryItem {
   createdAt: string;
   status: ReportStatus;
   verifiedPriority?: PriorityLevel;
+  impact?: ImpactLevel;
   pointsEarned: number;
 }
 
-export interface Reward {
+/** Katalog program apresiasi; status penerima dihitung dari laporan aktual. */
+export interface RewardProgram {
   id: string;
   name: string;
   description: string;
   imageUrl?: string;
   criteria: string;
   period: string;
-  status: RewardStatus;
+  periodKey: LeaderboardPeriod;
 }
 
 export interface RewardRecipient {

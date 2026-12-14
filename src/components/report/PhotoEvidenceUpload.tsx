@@ -134,11 +134,12 @@ export function PhotoEvidenceUpload({
           <div className="space-y-1">
             <p className="text-sm font-medium text-neutral-dark">
               {isProcessing
-                ? 'Memproses foto bukti...'
+                ? 'Mengompres foto ke WebP...'
                 : 'Lampirkan foto kondisi lapangan'}
             </p>
             <p className="text-xs text-neutral-dark/65">
-              Format JPG, PNG, atau WebP · Maks. 5 MB per foto ·{' '}
+              Format JPG, PNG, atau WebP · Maks. 5 MB per foto · Otomatis
+              dikompres ke WebP ·{' '}
               <span className="font-mono tabular-nums">
                 {photos.length}/{MAX_EVIDENCE_PHOTOS}
               </span>{' '}
@@ -196,8 +197,18 @@ export function PhotoEvidenceUpload({
                   <p className="truncate text-xs font-medium text-neutral-dark">
                     {photo.name}
                   </p>
-                  <p className="font-mono text-[11px] tabular-nums text-neutral-dark/60">
+                  <p
+                    className="font-mono text-[11px] tabular-nums text-neutral-dark/60"
+                    title={
+                      photo.originalSize
+                        ? `Ukuran asli ${formatFileSize(photo.originalSize)}`
+                        : undefined
+                    }
+                  >
                     {formatFileSize(photo.size)}
+                    {photo.type === 'image/webp' ? (
+                      <span className="ml-1 text-primary-dark">WebP</span>
+                    ) : null}
                   </p>
                 </div>
 

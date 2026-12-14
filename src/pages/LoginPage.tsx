@@ -11,7 +11,8 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { LOGIN_WAREHOUSE_VISUAL } from '@/data/mockReports';
+import { isFirebaseConfigured } from '@/config/firebase';
+import loginWarehouseVisual from '@/assets/images/login_warehouse_visual_1796825797809.jpg';
 import { useAppState } from '@/hooks/useAppState';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -161,7 +162,7 @@ export function LoginPage() {
           <div className="overflow-hidden rounded-2xl border border-white/15 bg-black/20">
             {!imageFailed ? (
               <img
-                src={LOGIN_WAREHOUSE_VISUAL}
+                src={loginWarehouseVisual}
                 alt="Interior gudang logistik Bulog yang bersih dan tertata rapi"
                 referrerPolicy="no-referrer"
                 onError={() => setImageFailed(true)}
@@ -306,7 +307,7 @@ export function LoginPage() {
             </form>
 
             {/* Informasi Bantuan Login */}
-            {!isBackendConnected ? (
+            {!isFirebaseConfigured ? (
               <div className="mt-6 border-t border-border pt-5">
                 <div className="flex items-start gap-2.5 rounded-xl border border-border bg-background/80 p-3.5">
                   <HelpCircle
@@ -315,10 +316,11 @@ export function LoginPage() {
                   />
                   <div className="min-w-0 flex-1 space-y-2 text-xs">
                     <p className="font-semibold text-neutral-dark">
-                      Mode Simulasi Lokal (Default Sebelum .env Firebase Diisi)
+                      Mode Lokal Tanpa Firebase
                     </p>
                     <p className="text-neutral-dark/70">
-                      Email:{' '}
+                      Firebase belum dikonfigurasi. Gunakan kredensial lokal
+                      untuk melihat aplikasi dengan data contoh. Email:{' '}
                       <span className="font-mono font-medium text-neutral-dark">
                         kagud@bulog.co.id
                       </span>{' '}
@@ -337,7 +339,7 @@ export function LoginPage() {
                       onClick={handleFillDemoAccount}
                       className="inline-flex items-center font-semibold text-primary-dark hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark"
                     >
-                      Isi kredensial simulasi secara otomatis
+                      Isi kredensial lokal secara otomatis
                     </button>
                   </div>
                 </div>

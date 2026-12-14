@@ -65,7 +65,7 @@ export function ContributorDetailPage() {
         <p className="mt-1.5 text-sm text-neutral-dark/70">
           Pengguna dengan ID{' '}
           <span className="font-mono font-semibold">{id}</span> tidak terdaftar
-          pada data simulasi saat ini.
+          pada data laporan saat ini.
         </p>
         <div className="mt-6">
           <Link to="/leaderboard">

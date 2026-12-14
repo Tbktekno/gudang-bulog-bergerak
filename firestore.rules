@@ -7,8 +7,11 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
+    // Catatan: verifikasi email tidak diwajibkan pada project ini karena akun
+    // Kagud dibuat langsung oleh pemilik project. Otorisasi tetap dibatasi
+    // oleh isKagud() di bawah (email resmi atau terdaftar di /admins/{uid}).
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null;
     }
 
     function isOwner(userId) {
@@ -63,6 +66,7 @@ service cloud.firestore {
           'location',
           'createdAt',
           'submittedPriority',
+          'fieldAction',
           'status'
         ])
         && data.keys().hasOnly([
@@ -78,6 +82,7 @@ service cloud.firestore {
           'photoUrl',
           'evidenceUrls',
           'submittedPriority',
+          'fieldAction',
           'status'
         ])
         && data.id == reportId
@@ -90,6 +95,7 @@ service cloud.firestore {
         && data.location is string && data.location.size() >= 2 && data.location.size() <= 160
         && data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 40
         && isValidPriority(data.submittedPriority)
+        && data.fieldAction in ['resolved', 'unresolved', 'cannot_resolve']
         && data.status == 'pending'
         && (!('photoUrl' in data) || isValidHttpsUrl(data.photoUrl))
         && (!('evidenceUrls' in data) || (data.evidenceUrls is list && data.evidenceUrls.size() <= 4));
@@ -103,6 +109,7 @@ service cloud.firestore {
           'verifiedPriority',
           'impact',
           'points',
+          'fieldBonusPoints',
           'verificationNote',
           'followUpAction',
           'verifiedAt',
@@ -116,6 +123,10 @@ service cloud.firestore {
         && (!('verifiedAt' in data) || (data.verifiedAt is string && data.verifiedAt.size() <= 40))
         && (!('verifiedBy' in data) || (data.verifiedBy is string && data.verifiedBy.size() <= 100))
         && (!('points' in data) || (data.points is number && data.points >= 0 && data.points <= 100))
+        // Bonus ditetapkan manual oleh Kagud. Total poin harus mencakup bonus.
+        && (!('fieldBonusPoints' in data) || (data.fieldBonusPoints is number && data.fieldBonusPoints >= 0 && data.fieldBonusPoints <= 100))
+        && (!('fieldBonusPoints' in data) || data.fieldBonusPoints == 0 || resource.data.fieldAction == 'resolved')
+        && (!('points' in data) || !('fieldBonusPoints' in data) || data.points >= data.fieldBonusPoints)
         && (data.status != 'rejected' || !('points' in data) || data.points == 0);
     }
 

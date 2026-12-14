@@ -13,18 +13,12 @@ import { PRIORITY_META } from '@/data/mockReports';
 import { useAppState } from '@/hooks/useAppState';
 import type { PriorityLevel, Report } from '@/types/report';
 import { cn } from '@/utils/cn';
+import { BASE_POINTS_BY_PRIORITY } from '@/utils/reportPoints';
 
 const ITEMS_PER_PAGE = 6;
 
 type StatusTabKey =
   'pending' | 'all' | 'approved_flow' | 'completed' | 'rejected';
-
-const DEFAULT_POINTS_BY_PRIORITY: Record<PriorityLevel, number> = {
-  low: 10,
-  medium: 15,
-  high: 20,
-  emergency: 30,
-};
 
 const DEFAULT_IMPACT_BY_PRIORITY: Record<
   PriorityLevel,
@@ -57,6 +51,7 @@ export function ReportsPage() {
     reportId: string;
     title: string;
     points: number;
+    bonusPoints: number;
   } | null>(null);
 
   const tabCounts = useMemo(() => {
@@ -184,12 +179,13 @@ export function ReportsPage() {
 
   const handleQuickApprove = (report: Report) => {
     const priority = report.verifiedPriority ?? report.submittedPriority;
-    const points = DEFAULT_POINTS_BY_PRIORITY[priority];
+    const basePoints = BASE_POINTS_BY_PRIORITY[priority];
     const updated = verifyReport(report.id, {
       decision: 'approve',
       verifiedPriority: priority,
       impact: DEFAULT_IMPACT_BY_PRIORITY[priority],
-      points,
+      basePoints,
+      bonusPoints: 0,
       verificationNote: '',
       followUpAction: 'action_required',
     });
@@ -198,7 +194,8 @@ export function ReportsPage() {
       setQuickToast({
         reportId: updated.id,
         title: updated.title,
-        points,
+        points: updated.points ?? 0,
+        bonusPoints: updated.fieldBonusPoints ?? 0,
       });
     }
   };
@@ -264,7 +261,11 @@ export function ReportsPage() {
             <div>
               <p className="font-semibold">
                 Laporan {quickToast.reportId} disetujui (+{quickToast.points}{' '}
-                poin)
+                poin
+                {quickToast.bonusPoints > 0
+                  ? `, termasuk bonus dari Kagud +${quickToast.bonusPoints}`
+                  : ''}
+                )
               </p>
               <p className="text-xs text-emerald-800">{quickToast.title}</p>
             </div>

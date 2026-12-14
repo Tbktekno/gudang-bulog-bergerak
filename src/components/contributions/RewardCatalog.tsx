@@ -1,14 +1,11 @@
 import { Award, Calendar, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { REWARD_STATUS_META } from '@/data/mockContributions';
-import type { Reward, RewardStatus } from '@/types/contribution';
-import { cn } from '@/utils/cn';
+import type { RewardProgram } from '@/types/contribution';
 
 interface RewardCatalogProps {
-  rewards: Reward[];
+  rewards: RewardProgram[];
   onFilterByRewardId: (rewardId: string) => void;
 }
 
@@ -16,69 +13,33 @@ export function RewardCatalog({
   rewards,
   onFilterByRewardId,
 }: RewardCatalogProps) {
-  const [statusFilter, setStatusFilter] = useState<'all' | RewardStatus>('all');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-  const [selectedReward, setSelectedReward] = useState<Reward | null>(null);
-
-  const visibleRewards =
-    statusFilter === 'all'
-      ? rewards
-      : rewards.filter((item) => item.status === statusFilter);
-
-  const filterTabs: Array<{ value: 'all' | RewardStatus; label: string }> = [
-    { value: 'all', label: 'Semua' },
-    { value: 'available', label: 'Tersedia' },
-    { value: 'under_review', label: 'Dalam Penilaian' },
-    { value: 'awarded', label: 'Telah Diberikan' },
-  ];
+  const [selectedReward, setSelectedReward] = useState<RewardProgram | null>(
+    null,
+  );
 
   return (
     <section aria-labelledby="reward-catalog-title" className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h2
-            id="reward-catalog-title"
-            className="font-display text-lg font-bold tracking-tight text-neutral-dark"
-          >
-            Katalog Reward &amp; Apresiasi
-          </h2>
-          <p className="mt-0.5 text-xs text-neutral-dark/65">
-            Penghargaan ditetapkan oleh Kepala Gudang berdasarkan peringkat dan
-            kualitas kontribusi, bukan penukaran poin otomatis.
-          </p>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Filter status katalog reward"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-surface p-1"
+      <div>
+        <h2
+          id="reward-catalog-title"
+          className="font-display text-lg font-bold tracking-tight text-neutral-dark"
         >
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => setStatusFilter(tab.value)}
-              className={cn(
-                'min-h-[34px] whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition-colors',
-                statusFilter === tab.value
-                  ? 'bg-primary-dark text-white'
-                  : 'text-neutral-dark/70 hover:text-neutral-dark',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          Katalog Reward &amp; Apresiasi
+        </h2>
+        <p className="mt-0.5 text-xs text-neutral-dark/65">
+          Penghargaan ditetapkan oleh Kepala Gudang berdasarkan peringkat dan
+          kualitas kontribusi nyata, bukan penukaran poin otomatis.
+        </p>
       </div>
 
-      {visibleRewards.length === 0 ? (
+      {rewards.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-surface p-8 text-center text-xs text-neutral-dark/65">
-          Tidak ada reward pada status yang dipilih.
+          Belum ada program reward yang dikonfigurasi.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleRewards.map((reward) => {
-            const statusMeta = REWARD_STATUS_META[reward.status];
+          {rewards.map((reward) => {
             const imageBroken = failedImages[reward.id];
 
             return (
@@ -110,15 +71,10 @@ export function RewardCatalog({
 
                 <div className="flex flex-1 flex-col justify-between p-5">
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-dark/60">
-                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                        {reward.period}
-                      </span>
-                      <Badge variant={statusMeta.badgeVariant}>
-                        {statusMeta.label}
-                      </Badge>
-                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-dark/60">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      {reward.period}
+                    </span>
 
                     <h3 className="font-display text-base font-bold text-neutral-dark">
                       {reward.name}
@@ -154,7 +110,7 @@ export function RewardCatalog({
                         className="flex-1"
                         onClick={() => onFilterByRewardId(reward.id)}
                       >
-                        Lihat Penerima
+                        Lihat Kandidat
                       </Button>
                     </div>
                   </div>
@@ -186,7 +142,7 @@ export function RewardCatalog({
                   onFilterByRewardId(rewardId);
                 }}
               >
-                Filter Tabel Penerima
+                Filter Tabel Kandidat
               </Button>
             ) : null}
           </>
@@ -205,8 +161,8 @@ export function RewardCatalog({
               </p>
             </div>
             <p className="text-xs text-neutral-dark/60">
-              Catatan: Data reward dan penerima saat ini merupakan simulasi
-              frontend untuk evaluasi tahap Phase 03.
+              Kandidat penerima dihitung otomatis dari laporan Firestore yang
+              telah disetujui Kepala Gudang dan diberi poin kontribusi.
             </p>
           </div>
         ) : null}

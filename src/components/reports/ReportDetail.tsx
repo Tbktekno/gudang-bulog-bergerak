@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
+import { getFieldActionLabel, getFieldActionOption } from '@/constants/report';
 import { PRIORITY_META, STATUS_META } from '@/data/mockReports';
 import type { Report } from '@/types/report';
 
@@ -38,6 +39,8 @@ export function ReportDetail({ report }: ReportDetailProps) {
     ? PRIORITY_META[report.verifiedPriority]
     : null;
   const statusInfo = STATUS_META[report.status];
+  const fieldActionInfo = getFieldActionOption(report.fieldAction);
+  const fieldBonusPoints = report.fieldBonusPoints ?? 0;
 
   return (
     <div className="space-y-6">
@@ -138,6 +141,42 @@ export function ReportDetail({ report }: ReportDetailProps) {
             <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-neutral-dark/90">
               {report.description}
             </p>
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <h4 className="text-xs font-semibold text-neutral-dark/65">
+              Aksi Penanganan Temuan
+            </h4>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {fieldActionInfo ? (
+                <Badge
+                  variant={fieldActionInfo.badgeVariant}
+                  dotClass={fieldActionInfo.dotClass}
+                >
+                  {fieldActionInfo.label}
+                </Badge>
+              ) : (
+                <span className="text-sm text-neutral-dark/60">
+                  {getFieldActionLabel(report.fieldAction)}
+                </span>
+              )}
+
+              {report.fieldAction === 'resolved' &&
+              report.status !== 'rejected' ? (
+                <span className="text-xs font-medium text-emerald-800">
+                  {report.status === 'pending'
+                    ? 'Dapat dinilai bonus poin oleh Kepala Gudang saat verifikasi.'
+                    : fieldBonusPoints > 0
+                      ? `Termasuk bonus dari Kepala Gudang +${fieldBonusPoints} poin.`
+                      : 'Tidak ada bonus tambahan dari Kepala Gudang.'}
+                </span>
+              ) : null}
+            </div>
+            {fieldActionInfo ? (
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-dark/65">
+                {fieldActionInfo.description}
+              </p>
+            ) : null}
           </div>
 
           <div className="border-t border-border pt-4">
@@ -256,6 +295,13 @@ export function ReportDetail({ report }: ReportDetailProps) {
                     ? 'Tidak diberikan (Ditolak)'
                     : `${report.points ?? 0} poin`}
                 </dd>
+                {report.status !== 'rejected' &&
+                (report.fieldBonusPoints ?? 0) > 0 ? (
+                  <p className="mt-0.5 text-[11px] font-medium text-emerald-800">
+                    Termasuk bonus dari Kepala Gudang +{report.fieldBonusPoints}{' '}
+                    poin
+                  </p>
+                ) : null}
               </div>
             </dl>
 

@@ -9,9 +9,6 @@ import type {
 
 export const ACTIVE_WAREHOUSE_NAME = 'Gudang Konawe';
 
-export const LOGIN_WAREHOUSE_VISUAL =
-  '/src/assets/images/login_warehouse_visual_1796825797809.jpg';
-
 export const REPORT_CATEGORIES = [
   'Kerusakan Fasilitas',
   'Kebersihan',

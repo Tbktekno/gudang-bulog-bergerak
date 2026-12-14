@@ -149,3 +149,4 @@ Secara default, aplikasi tetap berjalan dengan mode fallback lokal apabila krede
 2. **Cloudinary (Penyimpanan Foto Bukti)**:
    - **Mode Unsigned**: isi `VITE_CLOUDINARY_CLOUD_NAME` dan `VITE_CLOUDINARY_UPLOAD_PRESET`.
    - **Mode Signed (via `server.ts`)**: isi `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, dan `CLOUDINARY_API_SECRET` pada environment server.
+   - Foto bukti otomatis dikompres dan dikonversi ke **WebP** di browser (maks. 1280 px, kualitas 0.8) sebelum diunggah, sehingga berkas Cloudinary lebih ringan. Bila encoder WebP tidak didukung browser, foto dikirim sebagai JPEG.

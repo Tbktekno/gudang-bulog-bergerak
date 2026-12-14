@@ -21,7 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/Card';
-import { LEADERBOARD_PERIOD_META } from '@/data/mockContributions';
+import { LEADERBOARD_PERIOD_META } from '@/data/contributions';
 import { useAppState } from '@/hooks/useAppState';
 import type { LeaderboardPeriod } from '@/types/contribution';
 import { cn } from '@/utils/cn';
@@ -98,7 +98,7 @@ export function ContributionEvaluationPage() {
             <span aria-hidden="true" className="text-neutral-dark/35">
               ·
             </span>
-            <span className="text-neutral-dark/65">Data Simulasi</span>
+            <span className="text-neutral-dark/65">Data Laporan Aktual</span>
           </div>
           <h2 className="font-display text-xl font-bold tracking-tight text-neutral-dark sm:text-2xl">
             Evaluasi Kontribusi Gudang
