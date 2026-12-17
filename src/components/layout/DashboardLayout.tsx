@@ -115,6 +115,16 @@ export function DashboardLayout() {
       };
     }
 
+    if (path.startsWith('/settings')) {
+      return {
+        title: 'Pengaturan Akun',
+        breadcrumbs: [
+          { label: 'Dashboard', to: '/dashboard' },
+          { label: 'Pengaturan Akun' },
+        ],
+      };
+    }
+
     return {
       title: 'Dashboard',
       breadcrumbs: [{ label: 'GBB' }, { label: 'Dashboard' }],

@@ -6,6 +6,7 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Settings,
   Trophy,
   X,
 } from 'lucide-react';
@@ -75,6 +76,11 @@ export function Sidebar({
       label: 'Evaluasi Kontribusi',
       to: '/contribution-evaluation',
       icon: BarChart3,
+    },
+    {
+      label: 'Pengaturan Akun',
+      to: '/settings/accounts',
+      icon: Settings,
     },
   ];
 

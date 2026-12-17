@@ -207,20 +207,27 @@ export function Topbar({ title, breadcrumbs, onOpenMobileMenu }: TopbarProps) {
 
           {/* Account Avatar */}
           <div className="flex items-center gap-2.5 border-l border-border pl-2.5 sm:pl-4">
-            <div
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-dark font-display text-xs font-bold text-accent"
+            <Link
+              to="/settings/accounts"
+              aria-label="Buka pengaturan akun"
+              title="Pengaturan akun"
+              className="flex items-center gap-2.5 rounded-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-dark"
             >
-              {user?.avatarInitials ?? 'KG'}
-            </div>
-            <div className="hidden text-left sm:block">
-              <p className="text-xs font-semibold leading-tight text-neutral-dark">
-                {user?.name ?? 'H. Ardiansyah'}
-              </p>
-              <p className="text-[11px] leading-tight text-neutral-dark/60">
-                {user?.role ?? 'Kepala Gudang'}
-              </p>
-            </div>
+              <div
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-dark font-display text-xs font-bold text-accent"
+              >
+                {user?.avatarInitials ?? 'KG'}
+              </div>
+              <div className="hidden text-left sm:block">
+                <p className="text-xs font-semibold leading-tight text-neutral-dark">
+                  {user?.name ?? 'H. Ardiansyah'}
+                </p>
+                <p className="text-[11px] leading-tight text-neutral-dark/60">
+                  {user?.role ?? 'Kepala Gudang'}
+                </p>
+              </div>
+            </Link>
           </div>
         </div>
       </div>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAppState } from '@/hooks/useAppState';
+import { AccountSettingsPage } from '@/pages/AccountSettingsPage';
 import { ContributionEvaluationPage } from '@/pages/ContributionEvaluationPage';
 import { ContributorDetailPage } from '@/pages/ContributorDetailPage';
 import { DashboardPage } from '@/pages/DashboardPage';
@@ -50,6 +51,11 @@ export function AppRoutes() {
             path="/contribution-evaluation"
             element={<ContributionEvaluationPage />}
           />
+          <Route
+            path="/settings"
+            element={<Navigate to="/settings/accounts" replace />}
+          />
+          <Route path="/settings/accounts" element={<AccountSettingsPage />} />
         </Route>
 
         <Route path="*" element={<RootRedirect />} />

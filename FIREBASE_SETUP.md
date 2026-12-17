@@ -89,5 +89,27 @@ Selama kredensial Cloudinary belum diisi, foto dikompres & dikonversi ke WebP di
 | Submit laporan dari `/` | Firestore `reports` (publik, `status: pending`) + foto di Cloudinary |
 | Verifikasi Kagud        | Update field verifikasi di Firestore                                 |
 | Login Kagud             | Firebase Authentication (email/password atau Google)                 |
+| Kelola akun Kagud       | Halaman `/settings/accounts` → Firebase Auth + Firestore `admins`    |
 | Data dummy              | Firestore via `npm run seed:firestore`                               |
 | Mode simulasi           | Mock data lokal (fallback bila Firebase Auth belum aktif)            |
+
+---
+
+## 6. Kelola Akun dari Halaman Pengaturan
+
+Kagud dapat menambah, mengubah, dan menghapus akun langsung dari halaman
+**Pengaturan Akun** (`/settings/accounts`). Endpoint `/api/accounts` memakai
+Firebase Admin SDK, sehingga file service account wajib tersedia di server
+(`secret/serviceAccountKey.json`, sudah di-ignore git).
+
+- Hanya email pada `GBB_ADMIN_EMAILS` (default `kagud@bulog.co.id`) atau akun
+  yang terdaftar di koleksi `admins` yang boleh mengelola akun.
+- Akun baru langsung ditambahkan ke Firebase Authentication dan Firestore
+  `admins/{uid}` sehingga dapat membaca serta memverifikasi laporan.
+- Kata sandi hanya dikirim sekali ke server dan disimpan oleh Firebase
+  Authentication; kata sandi lama tidak dapat ditampilkan kembali.
+- Akun yang sedang digunakan tidak dapat dihapus dari UI.
+- Sesuaikan `FIREBASE_SERVICE_ACCOUNT`, `GBB_ADMIN_EMAILS`, dan
+  `GBB_WAREHOUSE_NAME` di `.env` bila diperlukan, lalu restart `npm run dev`.
+- Cek kesiapan server: `curl http://localhost:3000/api/health` →
+  `accountManagementConfigured: true`.
