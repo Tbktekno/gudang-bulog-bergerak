@@ -9,6 +9,7 @@ coverage/
 .eslintcache
 .env*
 !.env.example
+!.env.production
 serviceAccountKey*.json
 *adminsdk*.json
 secret/
